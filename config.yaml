@@ -1,0 +1,373 @@
+# ============================================================
+# Video Gateway - 全局配置
+# ============================================================
+gateway:
+  host: "0.0.0.0"
+  port: 8000
+  api_key: "your-api-key-here"
+  debug: false
+  log_level: "INFO"
+
+database:
+  url: "sqlite+aiosqlite:///./data/gateway.db"
+  echo: false
+
+media:
+  storage_path: "./data/media"
+  base_url: "http://localhost:8000/media"
+  cleanup_days: 7
+
+webhook:
+  retry_max: 3
+  retry_delay: 5  # seconds
+
+poller:
+  interval_seconds: 10
+  max_concurrent: 50
+
+circuit_breaker:
+  failure_threshold: 5
+  recovery_timeout: 30  # seconds
+  half_open_max_requests: 3
+
+# ============================================================
+# 厂商配置
+# ============================================================
+providers:
+  # ---- 可灵 Kling ----
+  - name: "kling"
+    enabled: true
+    description: "Kuaishou Kling AI Video Generation"
+    default_model: "kling-v2.6"
+    models:
+      - name: "kling-v2.6"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 120
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+      - name: "kling-v3-omni"
+        capabilities: ["text-to-video", "image-to-video", "video-edit"]
+        max_duration: 15
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+    accounts:
+      - id: "kling-main"
+        api_key: "${KLING_API_KEY}"
+        api_secret: "${KLING_API_SECRET}"
+        base_url: "https://api-beijing.klingai.com"
+        enabled: true
+        weight: 10
+        rate_limit:
+          rpm: 20
+          daily: 1000
+
+  # ---- Runway ----
+  - name: "runway"
+    enabled: true
+    description: "Runway Gen-4 Video Generation"
+    default_model: "gen4.5"
+    models:
+      - name: "gen4.5"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 60
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+      - name: "gen4_turbo"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 30
+        aspect_ratios: ["16:9", "9:16"]
+    accounts:
+      - id: "runway-main"
+        api_key: "${RUNWAY_API_KEY}"
+        base_url: "https://api.runway.team/v1"
+        enabled: true
+        weight: 10
+        rate_limit:
+          rpm: 30
+          daily: 500
+
+  # ---- Luma Dream Machine ----
+  - name: "luma"
+    enabled: true
+    description: "Luma Dream Machine (Ray2)"
+    default_model: "ray-2"
+    models:
+      - name: "ray-2"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 5
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+      - name: "ray-flash-2"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 5
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+    accounts:
+      - id: "luma-main"
+        api_key: "${LUMA_API_KEY}"
+        base_url: "https://api.lumalabs.ai/v1"
+        enabled: true
+        weight: 8
+        rate_limit:
+          rpm: 15
+          daily: 300
+
+  # ---- ByteDance Seedance (火山方舟) ----
+  - name: "seedance"
+    enabled: true
+    description: "ByteDance Seedance via 火山方舟"
+    default_model: "doubao-seedance-1-5-pro-251215"
+    models:
+      - name: "doubao-seedance-2-0-260128"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 15
+        aspect_ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+      - name: "doubao-seedance-2-0-fast-260128"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 15
+        aspect_ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+      - name: "doubao-seedance-1-5-pro-251215"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 12
+        aspect_ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+      - name: "doubao-seedance-1-0-pro"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 12
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+      - name: "doubao-seedance-1-0-pro-fast"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 12
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+      - name: "doubao-seedance-1-0-lite-t2v"
+        capabilities: ["text-to-video"]
+        max_duration: 12
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+    accounts:
+      - id: "seedance-main"
+        api_key: "${SEEDANCE_API_KEY}"
+        base_url: "https://ark.cn-beijing.volces.com"
+        enabled: true
+        weight: 8
+        rate_limit:
+          rpm: 50
+          daily: 2000
+
+  # ---- 即梦 AI (Jimeng) ----
+  - name: "jimeng"
+    enabled: true
+    description: "Jimeng AI Video Generation 3.0 Pro (火山引擎)"
+    default_model: "jimeng_ti2v_v30_pro"
+    models:
+      - name: "jimeng_ti2v_v30_pro"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"]
+    accounts:
+      - id: "jimeng-main"
+        api_key: "${JIMENG_API_KEY}"
+        api_secret: "${JIMENG_API_SECRET}"
+        base_url: "https://visual.volcengineapi.com"
+        enabled: true
+        weight: 8
+        rate_limit:
+          rpm: 20
+          daily: 500
+
+  # ---- MiniMax Hailuo ----
+  - name: "minimax"
+    enabled: true
+    description: "MiniMax Hailuo Video Generation"
+    default_model: "hailuo-2.3"
+    models:
+      - name: "hailuo-2.3"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 6
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+    accounts:
+      - id: "minimax-main"
+        api_key: "${MINIMAX_API_KEY}"
+        base_url: "https://api.minimax.chat/v1"
+        enabled: true
+        weight: 9
+        rate_limit:
+          rpm: 20
+          daily: 500
+
+  # ---- Alibaba WAN (万相) ----
+  - name: "wan"
+    enabled: true
+    description: "Alibaba WAN Video Generation (DashScope)"
+    default_model: "wanx2.1-vace-plus"
+    models:
+      - name: "wanx2.1-vace-plus"
+        capabilities: ["text-to-video", "image-to-video", "video-edit"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+    accounts:
+      - id: "wan-main"
+        api_key: "${WAN_API_KEY}"
+        base_url: "https://dashscope.aliyuncs.com/api/v1"
+        enabled: true
+        weight: 9
+        rate_limit:
+          rpm: 30
+          daily: 1000
+
+  # ---- OpenAI Sora ----
+  - name: "sora"
+    enabled: true
+    description: "OpenAI Sora Video Generation"
+    default_model: "sora-2"
+    models:
+      - name: "sora-2"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 20
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+    accounts:
+      - id: "sora-main"
+        api_key: "${SORA_API_KEY}"
+        base_url: "https://api.openai.com/v1"
+        enabled: true
+        weight: 7
+        rate_limit:
+          rpm: 10
+          daily: 200
+
+  # ---- Google Veo 2 ----
+  - name: "veo"
+    enabled: true
+    description: "Google Veo 2 Video Generation"
+    default_model: "veo-2.0-generate-001"
+    models:
+      - name: "veo-2.0-generate-001"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 8
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+    accounts:
+      - id: "veo-main"
+        api_key: "${VEO_API_KEY}"
+        base_url: "https://generativelanguage.googleapis.com/v1"
+        enabled: true
+        weight: 7
+        rate_limit:
+          rpm: 10
+          daily: 100
+
+  # ---- CogVideoX (智谱AI) ----
+  - name: "cogvideo"
+    enabled: true
+    description: "ZhipuAI CogVideoX Generation"
+    default_model: "cogvideox-3"
+    models:
+      - name: "cogvideox-3"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1", "1920x1080"]
+    accounts:
+      - id: "cogvideo-main"
+        api_key: "${COGVIDEO_API_KEY}"
+        base_url: "https://open.bigmodel.cn/api/paas/v4"
+        enabled: true
+        weight: 8
+        rate_limit:
+          rpm: 15
+          daily: 300
+
+  # ---- PixVerse ----
+  - name: "pixverse"
+    enabled: true
+    description: "PixVerse Video Generation"
+    default_model: "pixverse-v5"
+    models:
+      - name: "pixverse-v5"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+    accounts:
+      - id: "pixverse-main"
+        api_key: "${PIXVERSE_API_KEY}"
+        base_url: "https://api.pixverse.ai/v1"
+        enabled: true
+        weight: 7
+        rate_limit:
+          rpm: 15
+          daily: 300
+
+  # ---- Pika ----
+  - name: "pika"
+    enabled: true
+    description: "Pika Labs Video Generation"
+    default_model: "pika-2.0"
+    models:
+      - name: "pika-2.0"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 6
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+    accounts:
+      - id: "pika-main"
+        api_key: "${PIKA_API_KEY}"
+        base_url: "https://api.pika.art/v1"
+        enabled: true
+        weight: 6
+        rate_limit:
+          rpm: 10
+          daily: 200
+
+  # ---- Midjourney ----
+  - name: "midjourney"
+    enabled: true
+    description: "Midjourney Image Generation (via third-party API)"
+    default_model: "midjourney-v6.1"
+    models:
+      - name: "midjourney-v6.1"
+        capabilities: ["text-to-image", "image-to-image"]
+        max_duration: 60
+        aspect_ratios: ["16:9", "9:16", "1:1", "3:2", "2:3", "4:5", "5:4"]
+    accounts:
+      - id: "midjourney-main"
+        api_key: "${MIDJOURNEY_API_KEY}"
+        base_url: "https://api.midjourney.com/v1"
+        enabled: true
+        weight: 10
+        rate_limit:
+          rpm: 30
+          daily: 500
+
+  # ---- ComfyUI (Self-hosted) ----
+  - name: "comfyui"
+    enabled: true
+    description: "Self-hosted ComfyUI (Stable Diffusion)"
+    default_model: "sd3.5"
+    models:
+      - name: "sd3.5"
+        capabilities: ["text-to-image"]
+        max_duration: 30
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+      - name: "sdxl"
+        capabilities: ["text-to-image", "image-to-image"]
+        max_duration: 20
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+    accounts:
+      - id: "comfyui-local"
+        api_key: ""  # Self-hosted may not need auth
+        base_url: "http://localhost:8188"
+        enabled: true
+        weight: 5
+        rate_limit:
+          rpm: 60
+          daily: 1000
+
+  # ---- Stability AI ----
+  - name: "stability"
+    enabled: true
+    description: "Stability AI Image Generation"
+    default_model: "sd3.5-large"
+    models:
+      - name: "sd3.5-large"
+        capabilities: ["text-to-image", "image-to-image"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1", "3:2", "4:5"]
+    accounts:
+      - id: "stability-main"
+        api_key: "${STABILITY_API_KEY}"
+        base_url: "https://api.stability.ai/v2beta"
+        enabled: true
+        weight: 8
+        rate_limit:
+          rpm: 30
+          daily: 500
