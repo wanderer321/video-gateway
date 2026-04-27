@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Gateway - 管理面板</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1 class="logo">🎬 Video Gateway</h1>
+      <p class="logo-sub">统一视频/图片生成网关</p>
+    </div>
+    <nav class="nav">
+      <a href="#dashboard" class="nav-item active" data-page="dashboard">
+        <span class="nav-icon">📊</span> 控制面板
+      </a>
+      <div class="nav-section-label">创作场景</div>
+      <a href="#scenario1" class="nav-item" data-page="scenario1">
+        <span class="nav-icon">🖼️</span> 生成参考图
+      </a>
+      <a href="#scenario2" class="nav-item" data-page="scenario2">
+        <span class="nav-icon">🎞️</span> 分镜图生成视频
+      </a>
+      <a href="#scenario3" class="nav-item" data-page="scenario3">
+        <span class="nav-icon">🎬</span> 直接生成视频
+      </a>
+      <a href="#batch" class="nav-item" data-page="batch">
+        <span class="nav-icon">📦</span> 批量生成
+      </a>
+      <div class="nav-section-label">管理</div>
+      <a href="#tasks" class="nav-item" data-page="tasks">
+        <span class="nav-icon">📋</span> 任务管理
+      </a>
+      <a href="#settings" class="nav-item" data-page="settings">
+        <span class="nav-icon">⚙️</span> API 配置
+      </a>
+    </nav>
+  </aside>
+
+  <main class="main-content" id="main-content">
+    <div id="page-content"></div>
+  </main>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>

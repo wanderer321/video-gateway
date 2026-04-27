@@ -1,4 +1,5 @@
 import logging
+import warnings
 from typing import Any, Dict, Tuple
 
 import httpx
@@ -13,8 +14,14 @@ logger = logging.getLogger(__name__)
 class SoraProvider(BaseProvider):
     """OpenAI Sora video generation adapter.
 
-    Docs: https://platform.openai.com/docs/guides/video
-    Pattern: POST /v1/videos/generations -> GET /v1/videos/{id} poll
+    Docs: https://developers.openai.com/api/docs/guides/video-generation
+          https://developers.openai.com/api/reference/resources/videos/methods/create
+    Pattern: POST /videos -> GET /videos/{id} poll
+    Models: sora-2, sora-2-pro
+
+    NOTE: Sora 2 is DEPRECATED and will shut down on September 24, 2026.
+          See: https://developers.openai.com/api/docs/guides/video-generation
+          The models sora-2 and sora-2-pro will be unavailable after that date.
     """
 
     provider_name = "sora"
@@ -22,6 +29,7 @@ class SoraProvider(BaseProvider):
     def __init__(self, account):
         super().__init__(account)
         self.base_url = account.base_url or "https://api.openai.com/v1"
+        self._warned = False
 
     def _headers(self) -> dict:
         return {
@@ -29,21 +37,37 @@ class SoraProvider(BaseProvider):
             "Authorization": f"Bearer {self.account.api_key}",
         }
 
-    async def submit_task(self, request: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
-        url = f"{self.base_url}/videos/generations"
+    def _deprecation_warning(self):
+        if not self._warned:
+            logger.warning(
+                "OpenAI Sora 2 models (sora-2, sora-2-pro) are DEPRECATED "
+                "and will shut down on September 24, 2026. "
+                "Plan migration to alternative providers."
+            )
+            self._warned = True
 
-        body = {
+    async def submit_task(self, request: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
+        self._deprecation_warning()
+
+        url = f"{self.base_url}/videos"
+
+        body: Dict[str, Any] = {
             "model": request.get("model", "sora-2"),
             "prompt": request.get("prompt", ""),
             "n": request.get("n", 1),
-            "size": request.get("resolution", "1920x1080"),
         }
-        if request.get("image_url"):
-            body["image"] = request["image_url"]
+        # Duration: "4", "8", "12", "16", or "20" (string)
         if request.get("duration"):
-            body["duration"] = request["duration"]
-        if request.get("aspect_ratio"):
-            body["aspect_ratio"] = request["aspect_ratio"]
+            body["seconds"] = str(request["duration"])
+        # Size: "720x1280", "1280x720", "1024x1792", "1792x1024"
+        if request.get("resolution") or request.get("aspect_ratio"):
+            body["size"] = request.get("resolution", "1280x720")
+        # Image reference
+        if request.get("image_url"):
+            body["input_reference"] = request["image_url"]
+        # Webhook
+        if request.get("webhook_url"):
+            body["webhook_url"] = request["webhook_url"]
 
         async with httpx.AsyncClient(timeout=60) as client:
             resp = await client.post(url, json=body, headers=self._headers())
@@ -72,7 +96,7 @@ class SoraProvider(BaseProvider):
         raw_status = data.get("status", "")
         status = self.normalize_status(raw_status)
 
-        details = {}
+        details: Dict[str, Any] = {}
         if status == TaskStatus.COMPLETED:
             video_data = data.get("data", {})
             urls = []

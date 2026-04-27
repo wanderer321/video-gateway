@@ -9,12 +9,26 @@ from app.providers.base import BaseProvider, ProviderRegistry, ProviderError
 logger = logging.getLogger(__name__)
 
 
+# Map aspect ratio strings to Runway dimension ratios
+_ASPECT_TO_RUNWAY = {
+    "16:9": "1280:720",
+    "9:16": "720:1280",
+    "1:1": "1024:1024",
+    "4:3": "1024:768",
+    "3:4": "768:1024",
+    "21:9": "2560:1080",
+    "3:2": "1200:800",
+    "2:3": "800:1200",
+}
+
+
 @ProviderRegistry.register("runway")
 class RunwayProvider(BaseProvider):
     """Runway Gen video generation adapter.
 
     Docs: https://docs.dev.runwayml.com/
     Pattern: POST /v1/tasks -> GET /v1/tasks/{id} poll
+    Models: gen4.5 (T2V + I2V), gen4_turbo (I2V), gen4_aleph (V2V)
     """
 
     provider_name = "runway"
@@ -27,16 +41,20 @@ class RunwayProvider(BaseProvider):
         return {
             "Content-Type": "application/json",
             "X-API-Key": self.account.api_key,
-            "X-Runway-Version": "2024-11-06",
+            "X-Runway-Version": "2025-04-01",
         }
+
+    def _convert_aspect_ratio(self, aspect_ratio: str) -> str:
+        """Convert aspect ratio string to Runway dimension format."""
+        return _ASPECT_TO_RUNWAY.get(aspect_ratio, aspect_ratio)
 
     async def submit_task(self, request: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
         url = f"{self.base_url}/tasks"
 
-        body = {
+        body: Dict[str, Any] = {
             "model": request.get("model", "gen4.5"),
             "promptText": request.get("prompt", ""),
-            "ratio": request.get("aspect_ratio", "16:9").replace(":", ":"),
+            "ratio": self._convert_aspect_ratio(request.get("aspect_ratio", "16:9")),
         }
         if request.get("image_url"):
             body["promptImage"] = request["image_url"]
@@ -44,6 +62,8 @@ class RunwayProvider(BaseProvider):
             body["duration"] = request["duration"]
         if request.get("webhook_url"):
             body["webhookUrl"] = request["webhook_url"]
+        if request.get("seed") is not None:
+            body["seed"] = request["seed"]
 
         async with httpx.AsyncClient(timeout=60) as client:
             resp = await client.post(url, json=body, headers=self._headers())
@@ -72,7 +92,7 @@ class RunwayProvider(BaseProvider):
         raw_status = data.get("status", "")
         status = self.normalize_status(raw_status)
 
-        details = {}
+        details: Dict[str, Any] = {}
         if status == TaskStatus.COMPLETED:
             output = data.get("output", {})
             urls = []

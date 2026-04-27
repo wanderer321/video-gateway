@@ -13,8 +13,11 @@ logger = logging.getLogger(__name__)
 class LumaProvider(BaseProvider):
     """Luma Dream Machine (Ray2) video generation adapter.
 
-    Docs: https://lumalabs.ai/api
+    Docs: https://docs.lumalabs.ai/
+    API Base: https://api.lumalabs.ai/dream-machine/v1/
     Pattern: POST /v1/generations -> GET /v1/generations/{id} poll
+    Models: ray-2 (quality), ray-flash-2 (speed)
+    Features: camera motion, audio, upscaling, loop, keyframes
     """
 
     provider_name = "luma"
@@ -32,22 +35,51 @@ class LumaProvider(BaseProvider):
     async def submit_task(self, request: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
         url = f"{self.base_url}/generations"
 
-        body = {
-            "model": request.get("model", "ray-2"),
+        model = request.get("model", "ray-2")
+        body: Dict[str, Any] = {
+            "model": model,
             "prompt": request.get("prompt", ""),
             "aspect_ratio": request.get("aspect_ratio", "16:9"),
             "duration": f'{request.get("duration", 5)}s',
         }
+
+        # Image-to-video via keyframes
         if request.get("image_url"):
             body["keyframes"] = {
                 "frame0": {"type": "image", "url": request["image_url"]}
             }
-        if request.get("webhook_url"):
-            body["callback_url"] = request["webhook_url"]
+
+        # End frame (for interpolation between two images)
+        if request.get("end_image_url"):
+            if "keyframes" not in body:
+                body["keyframes"] = {}
+            body["keyframes"]["frame1"] = {"type": "image", "url": request["end_image_url"]}
+
+        # Webhook
+        webhook_url = request.get("webhook_url") or request.get("callback_url")
+        if webhook_url:
+            body["callback_url"] = webhook_url
+
+        # Loop
         if request.get("loop"):
             body["loop"] = True
-        if request.get("resolution"):
-            body["resolution"] = request["resolution"]
+
+        # Resolution: 540p, 720p, 1080p, 4k
+        resolution = request.get("resolution", "")
+        if resolution:
+            body["resolution"] = resolution
+
+        # Camera motion (list available motions via GET /generations/camera_motion/list)
+        if request.get("camera_motion"):
+            body["camera_motion"] = request["camera_motion"]
+
+        # Audio generation
+        if request.get("audio") is not None:
+            body["audio"] = request["audio"]
+
+        # Generation type: video, image
+        if request.get("generation_type"):
+            body["generation_type"] = request["generation_type"]
 
         async with httpx.AsyncClient(timeout=60) as client:
             resp = await client.post(url, json=body, headers=self._headers())
@@ -76,10 +108,18 @@ class LumaProvider(BaseProvider):
         raw_status = data.get("state", "")
         status = self.normalize_status(raw_status)
 
-        details = {}
+        details: Dict[str, Any] = {}
         if status == TaskStatus.COMPLETED:
             video_url = data.get("video_url") or (data.get("video", {}) or {}).get("url", "")
             details["media_urls"] = [video_url] if video_url else []
+            # Also check for assets array
+            assets = data.get("assets", {})
+            if not video_url and assets:
+                urls = []
+                for v in assets.get("video", []):
+                    if isinstance(v, dict) and v.get("url"):
+                        urls.append(v["url"])
+                details["media_urls"] = urls
         elif status == TaskStatus.FAILED:
             details["error_message"] = data.get("failure_reason", "Unknown error")
 

@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.middleware import setup_middleware
 from app.api.routes import router
+from app.api.settings_routes import router as settings_router
 from app.config import settings
 from app.database import close_db, init_db
 from app.scheduler.engine import scheduler
@@ -71,12 +72,18 @@ setup_middleware(app)
 
 # Routes
 app.include_router(router)
+app.include_router(settings_router)
 
 # Static files for media
 import os as _os
 media_path = _os.path.abspath(settings.media.storage_path)
 _os.makedirs(media_path, exist_ok=True)
 app.mount("/media", StaticFiles(directory=media_path), name="media")
+
+# Static files for frontend
+import os as _os_for_static
+_frontend_path = _os_for_static.path.join(_os_for_static.path.dirname(__file__), "static")
+app.mount("/", StaticFiles(directory=_frontend_path, html=True), name="frontend")
 
 
 if __name__ == "__main__":

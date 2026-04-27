@@ -15,6 +15,12 @@ class WANProvider(BaseProvider):
 
     Docs: https://help.aliyun.com/zh/model-studio/wanx-vace-api-reference
     Pattern: POST /video-synthesis with X-DashScope-Async -> GET /tasks/{id} poll
+    Models:
+      - wan2.5-t2v-preview (text-to-video, up to 1080p/10s, with audio sync)
+      - wan2.2-t2v-plus (text-to-video, 480P/1080P)
+      - wan2.2-i2v-plus-1080p (image-to-video, 1080p)
+      - wan2.2-animate-mix (video face swap)
+      - wanx2.1-vace-plus (video editing)
     """
 
     provider_name = "wan"
@@ -33,20 +39,43 @@ class WANProvider(BaseProvider):
     async def submit_task(self, request: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
         url = f"{self.base_url}/services/aigc/video-generation/video-synthesis"
 
-        body = {
-            "model": request.get("model", "wanx2.1-vace-plus"),
+        model = request.get("model", "wanx2.1-vace-plus")
+        has_image = bool(request.get("image_url"))
+
+        body: Dict[str, Any] = {
+            "model": model,
             "input": {
-                "function": "image_reference" if request.get("image_url") else "text2video",
                 "prompt": request.get("prompt", ""),
             },
-            "parameters": {
-                "size": request.get("aspect_ratio", "16:9"),
-            },
+            "parameters": {},
         }
-        if request.get("image_url"):
+
+        # Set function based on model and input type
+        if model == "wan2.2-animate-mix":
+            body["input"]["function"] = "animate_mix"
+            if request.get("image_url"):
+                body["input"]["image_url"] = request["image_url"]
+            if request.get("video_url"):
+                body["input"]["video_url"] = request["video_url"]
+        elif has_image:
+            body["input"]["function"] = "image_reference"
             body["input"]["ref_images_url"] = [request["image_url"]]
+        else:
+            body["input"]["function"] = "text2video"
+
+        # Duration (Wan2.5 supports up to 10s, older models 5s)
         if request.get("duration"):
             body["parameters"]["duration"] = request["duration"]
+
+        # Size: can be aspect ratio ("16:9") or resolution ("1280*720")
+        if request.get("resolution"):
+            body["parameters"]["size"] = request["resolution"]
+        elif request.get("aspect_ratio"):
+            body["parameters"]["size"] = request["aspect_ratio"]
+
+        # Audio sync (Wan2.5 feature)
+        if request.get("audio"):
+            body["parameters"]["audio"] = True
 
         async with httpx.AsyncClient(timeout=60) as client:
             resp = await client.post(url, json=body, headers=self._headers())
@@ -76,7 +105,7 @@ class WANProvider(BaseProvider):
         raw_status = output.get("task_status", "")
         status = self.normalize_status(raw_status)
 
-        details = {}
+        details: Dict[str, Any] = {}
         if status == TaskStatus.COMPLETED:
             video_url = output.get("video_url", "")
             details["media_urls"] = [video_url] if video_url else []

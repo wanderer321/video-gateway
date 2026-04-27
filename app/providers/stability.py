@@ -1,4 +1,5 @@
 import logging
+import uuid
 from typing import Any, Dict, Tuple
 
 import httpx
@@ -14,8 +15,9 @@ class StabilityProvider(BaseProvider):
     """Stability AI image generation adapter.
 
     Docs: https://platform.stability.ai/docs/api-reference
-    Pattern: POST /generation/{engine}/text-to-image (synchronous)
-    Note: Stability AI's standard API is synchronous; we treat it as a task.
+    Pattern: POST /v2beta/stable-image/generate/sd3 (synchronous, multipart/form-data)
+    Note: Stability AI's API uses multipart/form-data, not JSON.
+          Response is binary image data or JSON with base64 image.
     """
 
     provider_name = "stability"
@@ -24,54 +26,75 @@ class StabilityProvider(BaseProvider):
         super().__init__(account)
         self.base_url = account.base_url or "https://api.stability.ai/v2beta"
 
-    def _headers(self) -> dict:
-        return {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {self.account.api_key}",
-            "Accept": "application/json",
-        }
-
     async def submit_task(self, request: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
-        # Stability API is synchronous - we create a task ID internally
-        import uuid
         internal_id = str(uuid.uuid4())
 
         url = f"{self.base_url}/stable-image/generate/sd3"
 
-        body = {
-            "model": request.get("model", "sd3.5-large"),
+        # Stability API uses multipart/form-data
+        form_data: Dict[str, Any] = {
             "prompt": request.get("prompt", ""),
+            "model": request.get("model", "sd3.5-large"),
             "aspect_ratio": request.get("aspect_ratio", "16:9"),
-            "output_format": "png",
+            "output_format": request.get("output_format", "png"),
         }
         if request.get("negative_prompt"):
-            body["negative_prompt"] = request["negative_prompt"]
-        if request.get("seed"):
-            body["seed"] = request["seed"]
+            form_data["negative_prompt"] = request["negative_prompt"]
+        if request.get("seed") is not None:
+            form_data["seed"] = str(request["seed"])
+        if request.get("cfg_scale") is not None:
+            form_data["cfg_scale"] = str(request["cfg_scale"])
+        if request.get("style_preset"):
+            form_data["style_preset"] = request["style_preset"]
 
-        # SD3 is synchronous
+        headers = {
+            "authorization": f"Bearer {self.account.api_key}",
+            "accept": "application/json",
+        }
+
         async with httpx.AsyncClient(timeout=120) as client:
-            resp = await client.post(url, json=body, headers=self._headers())
-            data = resp.json()
+            resp = await client.post(
+                url,
+                data=form_data,
+                files={"none": ""},  # forces multipart/form-data
+                headers=headers,
+            )
 
         if resp.status_code >= 400:
+            try:
+                error_data = resp.json()
+                error_msg = error_data.get("message", str(error_data))
+            except Exception:
+                error_msg = resp.text[:200]
             raise ProviderError(
-                f"Stability AI error: {data.get('message', 'unknown')}",
+                f"Stability AI error: {error_msg}",
                 status_code=resp.status_code,
                 retryable=resp.status_code >= 500,
             )
 
-        # Store the actual result data for immediate processing
+        result = resp.json()
+        # Response: {"image": "base64...", "finish_reason": "SUCCESS", "seed": 123}
+        image_b64 = result.get("image", "")
+
+        # Build a data URL so media_manager can process it
+        media_urls = []
+        if image_b64:
+            fmt = request.get("output_format", "png")
+            data_url = f"data:image/{fmt};base64,{image_b64}"
+            media_urls.append(data_url)
+
         result_data = {
             "_immediate_result": True,
             "_internal_id": internal_id,
-            "data": data,
+            "data": media_urls,
+            "seed": result.get("seed"),
+            "finish_reason": result.get("finish_reason", ""),
         }
         return internal_id, result_data
 
     async def check_task(self, provider_task_id: str) -> Tuple[TaskStatus, Dict[str, Any]]:
-        # SD3 is synchronous, so if we're checking, it's either done or the task
-        # submitted via an async queue (custom deployment)
+        # Synchronous API - check_task should not be called
+        # (task_manager handles _immediate_result directly)
         return TaskStatus.COMPLETED, {}
 
     async def cancel_task(self, provider_task_id: str) -> bool:

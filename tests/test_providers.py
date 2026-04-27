@@ -13,6 +13,7 @@ from app.providers.factory import create_provider_for_account
 from app.providers.kling import KlingProvider
 from app.providers.runway import RunwayProvider
 from app.providers.luma import LumaProvider
+from app.providers.vidu import ViduProvider
 
 
 class TestProviderRegistry:
@@ -23,8 +24,8 @@ class TestProviderRegistry:
         names = ProviderRegistry.get_provider_names()
         expected = {
             "kling", "runway", "luma", "seedance", "minimax",
-            "wan", "sora", "veo", "cogvideo", "pixverse",
-            "pika", "midjourney", "comfyui", "stability",
+            "jimeng", "vidu", "wan", "sora", "veo", "cogvideo",
+            "pixverse", "pika", "midjourney", "comfyui", "stability",
         }
         for name in expected:
             assert name in names, f"Provider {name} not registered"
@@ -136,6 +137,54 @@ class TestLumaProvider:
         assert provider.normalize_status("dreaming") == TaskStatus.RUNNING
         assert provider.normalize_status("completed") == TaskStatus.COMPLETED
         assert provider.normalize_status("failed") == TaskStatus.FAILED
+
+
+class TestViduProvider:
+    """Vidu provider adapter tests."""
+
+    @pytest.fixture
+    def account(self):
+        return AccountConfig(
+            id="vidu-test",
+            api_key="test-key",
+            base_url="https://dashscope.aliyuncs.com/api/v1",
+        )
+
+    @pytest.fixture
+    def provider(self, account):
+        return ViduProvider(account)
+
+    def test_initialization(self, provider):
+        assert provider.provider_name == "vidu"
+
+    def test_status_mapping(self, provider):
+        assert provider.normalize_status("pending") == TaskStatus.PENDING
+        assert provider.normalize_status("running") == TaskStatus.RUNNING
+        assert provider.normalize_status("succeeded") == TaskStatus.COMPLETED
+        assert provider.normalize_status("failed") == TaskStatus.FAILED
+        assert provider.normalize_status("canceled") == TaskStatus.CANCELLED
+
+
+class TestRunwayAspectRatio:
+    """Runway aspect ratio conversion tests."""
+
+    @pytest.fixture
+    def account(self):
+        return AccountConfig(id="runway-test", api_key="test-key")
+
+    @pytest.fixture
+    def provider(self, account):
+        return RunwayProvider(account)
+
+    def test_aspect_ratio_conversion(self, provider):
+        assert provider._convert_aspect_ratio("16:9") == "1280:720"
+        assert provider._convert_aspect_ratio("9:16") == "720:1280"
+        assert provider._convert_aspect_ratio("1:1") == "1024:1024"
+        assert provider._convert_aspect_ratio("4:3") == "1024:768"
+
+    def test_aspect_ratio_unknown(self, provider):
+        # Unknown ratio should be passed through
+        assert provider._convert_aspect_ratio("2.35:1") == "2.35:1"
 
 
 class TestProviderError:

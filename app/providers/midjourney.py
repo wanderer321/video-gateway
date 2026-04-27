@@ -11,17 +11,25 @@ logger = logging.getLogger(__name__)
 
 @ProviderRegistry.register("midjourney")
 class MidjourneyProvider(BaseProvider):
-    """Midjourney image generation adapter (via third-party APIs).
+    """Midjourney image generation adapter (via THIRD-PARTY API).
 
-    Docs: https://docs.midjourney.com/api
+    IMPORTANT: Midjourney does NOT provide an official public REST API.
+    This adapter uses a third-party Discord-bridge API pattern (e.g., useapi.net,
+    PiAPI, or self-hosted mjproxy). You must set the base_url to your
+    third-party API endpoint.
+
+    Docs:
+      - Official (Discord/web only): https://docs.midjourney.com/
+      - Third-party API examples: https://useapi.net/docs/midjourney
     Pattern: POST /mj/submit/imagine -> GET /mj/task/{id}/fetch poll
-    Note: Midjourney uses Discord-bridge APIs; this implements the common third-party pattern.
+    Auth: Bearer token (varies by third-party provider)
     """
 
     provider_name = "midjourney"
 
     def __init__(self, account):
         super().__init__(account)
+        # Default is a placeholder — user must configure their third-party endpoint
         self.base_url = account.base_url or "https://api.midjourney.com/v1"
 
     def _headers(self) -> dict:
@@ -31,7 +39,7 @@ class MidjourneyProvider(BaseProvider):
         }
 
     async def submit_task(self, request: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
-        # Midjourney uses imagine endpoint
+        # Midjourney uses imagine endpoint (third-party Discord-bridge API)
         url = f"{self.base_url}/mj/submit/imagine"
 
         prompt = request.get("prompt", "")
@@ -39,7 +47,7 @@ class MidjourneyProvider(BaseProvider):
         if request.get("aspect_ratio") and "--ar" not in prompt:
             prompt += f" --ar {request['aspect_ratio']}"
 
-        body = {
+        body: Dict[str, Any] = {
             "prompt": prompt,
         }
         if request.get("webhook_url"):
@@ -72,7 +80,7 @@ class MidjourneyProvider(BaseProvider):
         raw_status = data.get("status", "")
         status = self.normalize_status(raw_status)
 
-        details = {"progress": data.get("progress", 0)}
+        details: Dict[str, Any] = {"progress": data.get("progress", 0)}
         if status == TaskStatus.COMPLETED:
             image_url = data.get("imageUrl", "")
             details["media_urls"] = [image_url] if image_url else []

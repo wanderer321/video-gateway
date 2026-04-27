@@ -4,8 +4,8 @@
 gateway:
   host: "0.0.0.0"
   port: 8000
-  api_key: "your-api-key-here"
-  debug: false
+  api_key: ""  # Empty = no auth for development
+  debug: true
   log_level: "INFO"
 
 database:
@@ -48,6 +48,10 @@ providers:
         capabilities: ["text-to-video", "image-to-video", "video-edit"]
         max_duration: 15
         aspect_ratios: ["16:9", "9:16", "1:1"]
+      - name: "kling-video-o1"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1"]
     accounts:
       - id: "kling-main"
         api_key: "${KLING_API_KEY}"
@@ -73,6 +77,10 @@ providers:
         capabilities: ["text-to-video", "image-to-video"]
         max_duration: 30
         aspect_ratios: ["16:9", "9:16"]
+      - name: "gen4_aleph"
+        capabilities: ["video-to-video"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1"]
     accounts:
       - id: "runway-main"
         api_key: "${RUNWAY_API_KEY}"
@@ -111,7 +119,7 @@ providers:
   - name: "seedance"
     enabled: true
     description: "ByteDance Seedance via 火山方舟"
-    default_model: "doubao-seedance-1-5-pro-251215"
+    default_model: "doubao-seedance-2-0-260128"
     models:
       - name: "doubao-seedance-2-0-260128"
         capabilities: ["text-to-video", "image-to-video"]
@@ -168,20 +176,64 @@ providers:
           rpm: 20
           daily: 500
 
+  # ---- Vidu (生数科技) ----
+  - name: "vidu"
+    enabled: true
+    description: "Vidu Video Generation (via 阿里云百炼)"
+    default_model: "vidu/viduq3-pro_img2video"
+    models:
+      - name: "vidu/viduq3-pro_img2video"
+        capabilities: ["image-to-video"]
+        max_duration: 16
+        aspect_ratios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
+      - name: "vidu/viduq3-turbo_img2video"
+        capabilities: ["image-to-video"]
+        max_duration: 12
+        aspect_ratios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
+      - name: "vidu/viduq2-pro_img2video"
+        capabilities: ["image-to-video"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+      - name: "vidu/viduq2-turbo_img2video"
+        capabilities: ["image-to-video"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+      - name: "vidu/viduq2-pro_reference2video"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+    accounts:
+      - id: "vidu-main"
+        api_key: "${VIDU_API_KEY}"
+        base_url: "https://dashscope.aliyuncs.com/api/v1"
+        enabled: true
+        weight: 8
+        rate_limit:
+          rpm: 20
+          daily: 500
+
   # ---- MiniMax Hailuo ----
   - name: "minimax"
     enabled: true
     description: "MiniMax Hailuo Video Generation"
-    default_model: "hailuo-2.3"
+    default_model: "MiniMax-Hailuo-2.3"
     models:
-      - name: "hailuo-2.3"
+      - name: "MiniMax-Hailuo-2.3"
         capabilities: ["text-to-video", "image-to-video"]
-        max_duration: 6
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+      - name: "MiniMax-Hailuo-2.3-Fast"
+        capabilities: ["image-to-video"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+      - name: "MiniMax-Hailuo-02"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 10
         aspect_ratios: ["16:9", "9:16", "1:1"]
     accounts:
       - id: "minimax-main"
         api_key: "${MINIMAX_API_KEY}"
-        base_url: "https://api.minimax.chat/v1"
+        base_url: "https://api.minimaxi.com/v1"
         enabled: true
         weight: 9
         rate_limit:
@@ -192,8 +244,26 @@ providers:
   - name: "wan"
     enabled: true
     description: "Alibaba WAN Video Generation (DashScope)"
-    default_model: "wanx2.1-vace-plus"
+    default_model: "wan2.5-t2v-preview"
     models:
+      - name: "wan2.5-t2v-preview"
+        capabilities: ["text-to-video"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+        description: "Latest gen with audio sync, up to 1080p"
+      - name: "wan2.2-t2v-plus"
+        capabilities: ["text-to-video"]
+        max_duration: 5
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+      - name: "wan2.2-i2v-plus-1080p"
+        capabilities: ["image-to-video"]
+        max_duration: 5
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+      - name: "wan2.2-animate-mix"
+        capabilities: ["video-to-video"]
+        max_duration: 30
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+        description: "Video face swap"
       - name: "wanx2.1-vace-plus"
         capabilities: ["text-to-video", "image-to-video", "video-edit"]
         max_duration: 10
@@ -208,10 +278,10 @@ providers:
           rpm: 30
           daily: 1000
 
-  # ---- OpenAI Sora ----
+  # ---- OpenAI Sora (DEPRECATED - shuts down Sep 24, 2026) ----
   - name: "sora"
     enabled: true
-    description: "OpenAI Sora Video Generation"
+    description: "OpenAI Sora Video Generation (DEPRECATED, shuts down 2026-09-24)"
     default_model: "sora-2"
     models:
       - name: "sora-2"
@@ -257,7 +327,13 @@ providers:
       - name: "cogvideox-3"
         capabilities: ["text-to-video", "image-to-video"]
         max_duration: 10
-        aspect_ratios: ["16:9", "9:16", "1:1", "1920x1080"]
+        aspect_ratios: ["16:9", "9:16", "1:1", "1920x1080", "3840x2160"]
+        description: "Latest, 4K/30fps/60fps, with_audio, 首尾帧"
+      - name: "cogvideox-flash"
+        capabilities: ["text-to-video"]
+        max_duration: 5
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+        description: "Free tier"
     accounts:
       - id: "cogvideo-main"
         api_key: "${COGVIDEO_API_KEY}"
@@ -272,11 +348,21 @@ providers:
   - name: "pixverse"
     enabled: true
     description: "PixVerse Video Generation"
-    default_model: "pixverse-v5"
+    default_model: "pixverse-v5.6"
     models:
-      - name: "pixverse-v5"
+      - name: "pixverse-v5.6"
         capabilities: ["text-to-video", "image-to-video"]
         max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+        description: "Latest, improved quality"
+      - name: "pixverse-v5.5"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1"]
+        description: "Audio gen, multi-clip, 10s"
+      - name: "pixverse-v5"
+        capabilities: ["text-to-video", "image-to-video"]
+        max_duration: 8
         aspect_ratios: ["16:9", "9:16", "1:1"]
     accounts:
       - id: "pixverse-main"
@@ -308,10 +394,10 @@ providers:
           rpm: 10
           daily: 200
 
-  # ---- Midjourney ----
+  # ---- Midjourney (via third-party API - no official REST API exists) ----
   - name: "midjourney"
     enabled: true
-    description: "Midjourney Image Generation (via third-party API)"
+    description: "Midjourney Image Generation (third-party Discord-bridge API)"
     default_model: "midjourney-v6.1"
     models:
       - name: "midjourney-v6.1"
@@ -321,6 +407,7 @@ providers:
     accounts:
       - id: "midjourney-main"
         api_key: "${MIDJOURNEY_API_KEY}"
+        # Users must set this to their third-party API endpoint (e.g., useapi.net)
         base_url: "https://api.midjourney.com/v1"
         enabled: true
         weight: 10
@@ -350,6 +437,34 @@ providers:
         weight: 5
         rate_limit:
           rpm: 60
+          daily: 1000
+
+  # ---- Seedream (字节跳动·豆包) ----
+  - name: "seedream"
+    enabled: true
+    description: "ByteDance Seedream Image Generation (豆包·方舟)"
+    default_model: "doubao-seedream-5-0-260128"
+    models:
+      - name: "doubao-seedream-5-0-260128"
+        capabilities: ["text-to-image", "image-to-image"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9"]
+      - name: "doubao-seedream-4-5-251128"
+        capabilities: ["text-to-image", "image-to-image"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
+      - name: "doubao-seedream-4-0-250828"
+        capabilities: ["text-to-image", "image-to-image"]
+        max_duration: 10
+        aspect_ratios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
+    accounts:
+      - id: "seedream-main"
+        api_key: "${SEEDREAM_API_KEY}"
+        base_url: "https://ark.cn-beijing.volces.com/api/v3"
+        enabled: true
+        weight: 10
+        rate_limit:
+          rpm: 30
           daily: 1000
 
   # ---- Stability AI ----

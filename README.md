@@ -4,6 +4,19 @@
 
 ---
 
+## 项目背景
+
+市面上主流的视频/图片生成 API（Kling、Seedance、Luma、Runway、Midjourney 等）普遍存在以下痛点：
+
+- **生成耗时长**（15-120 秒甚至更久），需要异步轮询
+- **单账号有严格的 RPM/Daily 限流**，批量创作时频繁触发限流
+- **各厂商 API 格式完全不统一**（有的用长轮询、有的用 Webhook 回调、有的直接返回任务 ID）
+- **需要处理大型二进制媒体文件**的下载、存储和返回
+
+本项目旨在解决这些问题，构建一个统一的网关服务，支持主流视频/图片生成厂商的多账号接入和智能调度。
+
+---
+
 ## 架构设计
 
 ### 系统架构
@@ -85,26 +98,57 @@ Task Poller ───► check_task(provider_task_id)
 
 ---
 
-## 支持的厂商 (14家)
+## 支持的厂商 (17家)
 
 | # | 厂商 | 适配器 | 能力 | 最大时长 | 异步模式 |
 |---|------|--------|------|---------|---------|
-| 1 | **Kling 可灵** (快手) | `kling.py` | text-to-video, image-to-video | 120s | POST → GET poll |
-| 2 | **Runway Gen-4** | `runway.py` | text-to-video, image-to-video | 60s | POST → GET poll |
-| 3 | **Luma Dream Machine** | `luma.py` | text-to-video, image-to-video | 5s | POST → GET poll |
-| 4 | **Seedance** (字节跳动) | `seedance.py` | text-to-video, image-to-video | 12s | StartExecution → GET poll |
-| 5 | **MiniMax Hailuo** | `minimax.py` | text-to-video, image-to-video | 6s | POST → GET poll |
-| 6 | **WAN 万相** (阿里云) | `wan.py` | text-to-video, image-to-video, video-edit | 10s | POST (async header) → GET poll |
-| 7 | **OpenAI Sora** | `sora.py` | text-to-video, image-to-video | 20s | POST → GET poll |
-| 8 | **Google Veo 2** | `google_veo.py` | text-to-video, image-to-video | 8s | LRO pattern → GET poll |
-| 9 | **CogVideoX** (智谱AI) | `cogvideo.py` | text-to-video, image-to-video | 10s | POST → async-result poll |
-| 10 | **PixVerse** | `pixverse.py` | text-to-video, image-to-video | 10s | POST → GET poll |
-| 11 | **Pika Labs** | `pika.py` | text-to-video, image-to-video | 6s | Sync / webhook |
-| 12 | **Midjourney** | `midjourney.py` | text-to-image, image-to-image | 60s | POST imagine → fetch poll |
-| 13 | **ComfyUI** (自建) | `comfyui.py` | text-to-image, image-to-image | 30s | POST prompt → history poll |
-| 14 | **Stability AI** | `stability.py` | text-to-image, image-to-image | 10s | Sync (SD3) |
+| 1 | **Kling 可灵** (快手) | `kling.py` | text-to-video, image-to-video, video-edit, multi-shot, native audio | 120s | POST → GET poll |
+| 2 | **Runway Gen-4** | `runway.py` | text-to-video, image-to-video, video-to-video | 60s | POST → GET poll |
+| 3 | **Luma Dream Machine** | `luma.py` | text-to-video, image-to-video, camera motion, loop | 9s | POST → GET poll |
+| 4 | **Seedance** (字节跳动·火山方舟) | `seedance.py` | text-to-video, image-to-video | 15s | POST → GET poll |
+| 5 | **Jimeng 即梦** (火山引擎) | `jimeng.py` | text-to-video, image-to-video | 10s | POST → GET poll |
+| 6 | **Vidu** (生数科技) | `vidu.py` | image-to-video, reference-to-video, native audio (Q3) | 16s | POST (async header) → GET poll |
+| 7 | **MiniMax Hailuo** | `minimax.py` | text-to-video, image-to-video, camera control | 10s | POST → GET poll |
+| 8 | **WAN 万相** (阿里云) | `wan.py` | text-to-video, image-to-video, video-edit | 10s | POST (async header) → GET poll |
+| 9 | **OpenAI Sora** ⚠️ | `sora.py` | text-to-video, image-to-video | 20s | POST → GET poll |
+| 10 | **Google Veo 2** | `google_veo.py` | text-to-video, image-to-video | 8s | LRO pattern → GET poll |
+| 11 | **CogVideoX** (智谱AI) | `cogvideo.py` | text-to-video, image-to-video | 10s | POST → async-result poll |
+| 12 | **PixVerse** | `pixverse.py` | text-to-video, image-to-video | 10s | POST → GET poll |
+| 13 | **Pika Labs** | `pika.py` | text-to-video, image-to-video | 6s | Sync / webhook |
+| 14 | **Midjourney** | `midjourney.py` | text-to-image, image-to-image | 60s | POST imagine → fetch poll |
+| 15 | **ComfyUI** (自建 SD) | `comfyui.py` | text-to-image, image-to-image | 30s | POST prompt → history poll |
+| 16 | **Stability AI** | `stability.py` | text-to-image, image-to-image | 10s | Sync (SD3.5, multipart) |
+| 17 | **Seedream** (字节跳动·豆包) | `seedream.py` | text-to-image, image-to-image | 10s | Sync (OpenAI兼容)
+
+> ⚠️ OpenAI Sora 2 已弃用，将于 **2026年9月24日** 关闭。建议迁移至其他厂商。
 
 ---
+
+## API 文档验证状态
+
+各厂商适配器与官方最新 API 文档的对照验证结果：
+
+| 厂商 | 验证状态 | 官方文档来源 | 说明 |
+|------|---------|-------------|------|
+| **Kling** ✅ | 已对齐 | [Kling API Docs](https://api-beijing.klingai.com) | v2.6/v3-Omni/O1 均已对照官方文档实现 |
+| **Runway** ✅ | 已对齐 | [Runway API Docs](https://docs.runway.com) | Gen-4.5/Turbo/Aleph，含 aspect ratio 修正 |
+| **Luma** ✅ | 已对齐 | [Luma API Docs](https://docs.lumalabs.ai) | Ray2/Ray-Flash-2，含 camera_motion/audio/assets |
+| **Seedance** ✅ | 已对齐 | [火山方舟文档](https://www.volcengine.com/docs/82379/1520757) | 2.0/2.0-Fast/1.5/1.0，含 generate_audio |
+| **Jimeng** ✅ | 已对齐 | [即梦AI-火山引擎](https://www.volcengine.com/docs/85621/1783678) | 视频3.0 Pro, Volcengine V4 签名 |
+| **Vidu** ✅ | 已对齐 | [阿里云百炼文档](https://help.aliyun.com/zh/model-studio) | Q2/Q3 系列，DashScope async 模式 |
+| **MiniMax** ✅ | 已对齐 | [MiniMax API Docs](https://api.minimaxi.com) | Hailuo 2.3/2.3-Fast/02 |
+| **WAN** ✅ | 已对齐 | [阿里云万相文档](https://help.aliyun.com/zh/model-studio/wanx-vace-api-reference) | 含 Wan2.5(音频同步)/Wan2.2 |
+| **Sora** ✅ | 已对齐 | [OpenAI API Docs](https://platform.openai.com/docs) | 含弃用警告 (2026-09-24) |
+| **Google Veo 2** ✅ | 已对齐 | [Google AI Dev Docs](https://ai.google.dev/gemini-api/docs/models/veo-2.0-generate-001) | LRO pattern，GA since 2025-04 |
+| **CogVideoX** ✅ | 已对齐 | [智谱AI开放文档](https://docs.bigmodel.cn) | CogVideoX-3(4K/音频), Flash(免费) |
+| **PixVerse** ✅ | 已对齐 | [PixVerse Platform Docs](https://docs.platform.pixverse.ai) | v5.6/v5.5/v5，含 webhook/effects |
+| **Pika** ✅ | 已对齐 | [Pika API](https://pika.art/api) | Pika 2.0，API 需合作申请 |
+| **Midjourney** ⚠️ | **第三方 API** | [Midjourney Docs](https://docs.midjourney.com/) | **MJ 无官方 REST API**，此实现基于 Discord-bridge 第三方服务 |
+| **ComfyUI** ✅ | 已对齐 | [ComfyUI GitHub](https://github.com/comfyanonymous/ComfyUI) | 自建 SD，POST /prompt 标准 API |
+| **Stability AI** ✅ | 已对齐 | [Stability AI Docs](https://platform.stability.ai/docs/api-reference) | SD3.5-Large/Turbo/Medium，multipart/form-data |
+| **Seedream** ✅ | 已对齐 | [火山方舟文档](https://www.volcengine.com/docs/82379/1541523) | Seedream 5.0/4.5/4.0，OpenAI 兼容接口 |
+
+**图例：** ✅ = 基于官方最新 API 文档实现 &nbsp;|&nbsp; ⚠️ = 无官方 API，使用第三方方案
 
 ## 快速开始
 
@@ -246,8 +290,8 @@ Authorization: Bearer <your-api-key>
             "accounts_healthy": 1
         }
     ],
-    "total_accounts": 15,
-    "healthy_accounts": 12
+    "total_accounts": 16,
+    "healthy_accounts": 14
 }
 ```
 
@@ -269,6 +313,63 @@ GET /metrics
 ```http
 GET /health
 ```
+
+---
+
+## 核心使用场景
+
+### 场景一：文本/参考图生成视频
+
+适用于通过分镜参考图生成视频的场景，支持主流图生视频模型：
+
+```bash
+# 使用 Kling v3-Omni（多模态参考生成，支持多镜头和音效）
+curl -X POST http://localhost:8000/v1/generate \
+  -H "Authorization: Bearer your-key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "kling-v3-omni",
+    "prompt": "A cinematic shot of a futuristic city at sunset",
+    "task_type": "image-to-video",
+    "image_url": "https://example.com/reference.jpg",
+    "aspect_ratio": "16:9",
+    "duration": 5,
+    "extra_params": {
+      "sound": true,
+      "mode": "pro"
+    }
+  }'
+```
+
+### 场景二：多账号负载均衡
+
+配置多个 Kling 账号，网关自动分配请求：
+
+```yaml
+providers:
+  - name: "kling"
+    accounts:
+      - id: "kling-main"
+        api_key: "${KLING_API_KEY_1}"
+        api_secret: "${KLING_API_SECRET_1}"
+        weight: 10
+        rate_limit: { rpm: 20, daily: 1000 }
+      - id: "kling-backup"
+        api_key: "${KLING_API_KEY_2}"
+        api_secret: "${KLING_API_SECRET_2}"
+        weight: 5
+        rate_limit: { rpm: 10, daily: 500 }
+```
+
+### 场景三：高并发批量创作
+
+对于批量视频生成需求，配置多厂商组合：
+
+```yaml
+load_balance_strategy: "rate_limit_aware"
+```
+
+调度引擎会自动根据各账号剩余配额智能分配请求，避免单账号触发限流。
 
 ---
 
@@ -362,9 +463,9 @@ API Key 通过环境变量注入（支持 `${VAR_NAME}` 语法），避免明文
 
 | 网关状态 | 说明 | 映射的厂商原始状态 |
 |---------|------|-----------------|
-| `pending` | 等待处理 | submitted(Kling), PENDING(Runway), queued(Luma), NEW(Midjourney) |
-| `running` | 生成中 | processing(Kling), RUNNING(Runway), dreaming(Luma), IN_PROGRESS(Midjourney) |
-| `completed` | 完成 | succeed(Kling), SUCCEEDED(Runway), completed(Luma), SUCCESS(Midjourney) |
+| `pending` | 等待处理 | submitted, PENDING, queued, NEW |
+| `running` | 生成中 | processing, RUNNING, dreaming, IN_PROGRESS |
+| `completed` | 完成 | succeed, SUCCEEDED, completed, SUCCESS |
 | `failed` | 失败 | failed(通用) |
 | `cancelled` | 已取消 | cancelled/deleted |
 
@@ -372,18 +473,17 @@ API Key 通过环境变量注入（支持 `${VAR_NAME}` 语法），避免明文
 
 ## 统一参数映射
 
-| 网关参数 | 类型 | 说明 | Runway对应 | Luma对应 | Kling对应 |
-|---------|------|------|-----------|---------|----------|
-| `prompt` | string | 提示词 | `promptText` | `prompt` | `prompt` |
-| `model` | string | 模型名 | `model` | `model` | `model_name` |
-| `aspect_ratio` | string | 宽高比 | `ratio` | `aspect_ratio` | `aspect_ratio` |
-| `duration` | int | 时长(秒) | `duration` | `duration` (带s后缀) | `duration` |
-| `image_url` | string | 输入图片 | `promptImage` | `keyframes.frame0.url` | `image_url` |
-| `negative_prompt` | string | 负面提示 | - | - | `negative_prompt` |
-| `fps` | int | 帧率 | - | - | - |
-| `resolution` | string | 分辨率 | - | `resolution` | - |
-| `seed` | int | 随机种子 | - | - | `seed` |
-| `webhook_url` | string | 回调地址 | `webhookUrl` | `callback_url` | `callback_url` |
+| 网关参数 | 类型 | 说明 | Runway对应 | Luma对应 | Kling对应 | MiniMax对应 |
+|---------|------|------|-----------|---------|----------|------------|
+| `prompt` | string | 提示词 | `promptText` | `prompt` | `prompt` | `input.prompt` |
+| `model` | string | 模型名 | `model` | `model` | `model_name` | `model` |
+| `aspect_ratio` | string | 宽高比 | `ratio` (dimension) | `aspect_ratio` | `aspect_ratio` | `parameters.aspect_ratio` |
+| `duration` | int | 时长(秒) | `duration` | `duration` (s suffix) | `duration` | `parameters.duration` |
+| `image_url` | string | 输入图片 | `promptImage` | `keyframes.frame0.url` | `image_url` | `input.first_frame_image` |
+| `negative_prompt` | string | 负面提示 | - | - | `negative_prompt` | - |
+| `resolution` | string | 分辨率 | - | `resolution` | `mode` (std/pro) | `parameters.resolution` |
+| `seed` | int | 随机种子 | `seed` | - | - | - |
+| `webhook_url` | string | 回调地址 | `webhookUrl` | `callback_url` | `callback_url` | `parameters.callback_url` |
 
 ---
 
@@ -416,19 +516,21 @@ video-gateway/
 │   ├── providers/
 │   │   ├── base.py               # 抽象基类 + ProviderRegistry
 │   │   ├── factory.py            # 工厂函数
-│   │   ├── kling.py              # 可灵适配器
-│   │   ├── runway.py             # Runway 适配器
-│   │   ├── luma.py               # Luma 适配器
-│   │   ├── seedance.py           # Seedance 适配器
+│   │   ├── kling.py              # 可灵适配器 (v2.6, v3-Omni, O1)
+│   │   ├── runway.py             # Runway Gen-4 适配器
+│   │   ├── luma.py               # Luma Dream Machine 适配器
+│   │   ├── seedance.py           # Seedance/火山方舟适配器
 │   │   ├── minimax.py            # MiniMax Hailuo 适配器
+│   │   ├── jimeng.py             # 即梦 AI 3.0 Pro 适配器
+│   │   ├── vidu.py               # Vidu Q2/Q3 适配器
 │   │   ├── wan.py                # 阿里万相适配器
-│   │   ├── sora.py               # OpenAI Sora 适配器
+│   │   ├── sora.py               # OpenAI Sora 适配器 (⚠️ 已弃用)
 │   │   ├── google_veo.py         # Google Veo 2 适配器
 │   │   ├── cogvideo.py           # 智谱 CogVideoX 适配器
 │   │   ├── pixverse.py           # PixVerse 适配器
 │   │   ├── pika.py               # Pika 适配器
 │   │   ├── midjourney.py         # Midjourney 适配器
-│   │   ├── comfyui.py            # ComfyUI 适配器
+│   │   ├── comfyui.py            # ComfyUI 自建适配器
 │   │   └── stability.py          # Stability AI 适配器
 │   │
 │   ├── scheduler/
@@ -449,7 +551,8 @@ video-gateway/
 │   ├── conftest.py               # 测试夹具
 │   ├── test_api.py               # API 端点测试
 │   ├── test_scheduler.py         # 调度器测试
-│   └── test_providers.py         # Provider Mock 测试
+│   ├── test_providers.py         # Provider Mock 测试
+│   └── test_integration.py       # 集成测试
 │
 └── data/                         # 运行时数据 (SQLite, 媒体文件)
 ```

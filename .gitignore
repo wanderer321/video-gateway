@@ -1,0 +1,47 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+*.whl
+venv/
+.venv/
+virtualenv/
+env/
+
+# --- IDE & Editor ---
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.vs/
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+*.pdb
+
+# --- Runtime Data (SQLite + media files) ---
+data/
+!data/.gitkeep
+
+# --- Environment ---
+.env
+.env.*
+!.env.example
+
+# --- Logs ---
+*.log
+logs/
+
+# --- Docker ---
+.docker/
+
+# --- Project specific ---
+*.db
+*.sqlite3

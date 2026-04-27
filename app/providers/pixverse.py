@@ -14,8 +14,12 @@ logger = logging.getLogger(__name__)
 class PixVerseProvider(BaseProvider):
     """PixVerse video generation adapter.
 
-    Docs: https://pixverse.ai/api-docs
+    Docs: https://docs.platform.pixverse.ai/
     Pattern: POST /generate -> GET /result/{id} poll
+    Models:
+      - pixverse-v5 (1080p/8s, effects)
+      - pixverse-v5.5 (audio, multi-clip, 10s)
+      - pixverse-v5.6 (latest, improved quality)
     """
 
     provider_name = "pixverse"
@@ -33,7 +37,7 @@ class PixVerseProvider(BaseProvider):
     async def submit_task(self, request: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
         url = f"{self.base_url}/generate"
 
-        body = {
+        body: Dict[str, Any] = {
             "taskUUID": str(uuid.uuid4()),
             "model": request.get("model", "pixverse-v5"),
             "prompt": request.get("prompt", ""),
@@ -45,6 +49,14 @@ class PixVerseProvider(BaseProvider):
             body["duration"] = request["duration"]
         if request.get("webhook_url"):
             body["webhookURL"] = request["webhook_url"]
+        if request.get("negative_prompt"):
+            body["negative_prompt"] = request["negative_prompt"]
+        if request.get("seed") is not None:
+            body["seed"] = request["seed"]
+        if request.get("audio"):
+            body["audio"] = True
+        if request.get("effect"):
+            body["effect"] = request["effect"]
 
         async with httpx.AsyncClient(timeout=60) as client:
             resp = await client.post(url, json=body, headers=self._headers())
@@ -77,7 +89,7 @@ class PixVerseProvider(BaseProvider):
             raw_status = raw_status_raw
         status = self.normalize_status(str(raw_status))
 
-        details = {}
+        details: Dict[str, Any] = {}
         if status == TaskStatus.COMPLETED:
             result = data.get("result", {}) if isinstance(data.get("result"), dict) else {}
             urls = []

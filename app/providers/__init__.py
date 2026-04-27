@@ -4,6 +4,9 @@ from app.providers.runway import RunwayProvider
 from app.providers.luma import LumaProvider
 from app.providers.seedance import SeedanceProvider
 from app.providers.minimax import MiniMaxProvider
+from app.providers.jimeng import JimengProvider
+from app.providers.vidu import ViduProvider
+from app.providers.seedream import SeedreamProvider
 from app.providers.wan import WANProvider
 from app.providers.sora import SoraProvider
 from app.providers.google_veo import GoogleVeoProvider
@@ -17,8 +20,10 @@ from app.providers.stability import StabilityProvider
 __all__ = [
     "BaseProvider", "ProviderRegistry",
     "KlingProvider", "RunwayProvider", "LumaProvider",
-    "SeedanceProvider", "MiniMaxProvider", "WANProvider",
-    "SoraProvider", "GoogleVeoProvider", "CogVideoProvider",
-    "PixVerseProvider", "PikaProvider", "MidjourneyProvider",
+    "SeedanceProvider", "MiniMaxProvider",
+    "JimengProvider", "ViduProvider", "SeedreamProvider",
+    "WANProvider", "SoraProvider", "GoogleVeoProvider",
+    "CogVideoProvider", "PixVerseProvider",
+    "PikaProvider", "MidjourneyProvider",
     "ComfyUIProvider", "StabilityProvider",
 ]

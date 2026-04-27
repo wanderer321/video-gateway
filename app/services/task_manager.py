@@ -91,6 +91,7 @@ class TaskManager:
         # Submit to provider
         account_instance.record_request()
         start_time = time.time()
+        raw_response = None
 
         try:
             provider_task_id, raw_response = await provider.submit_task(req_data)
@@ -124,6 +125,24 @@ class TaskManager:
             elapsed = int((time.time() - start_time) * 1000)
             task.duration_ms = elapsed
             account_instance.record_completion(latency_ms=elapsed, success=task.status != TaskStatus.FAILED.value)
+
+        # Handle synchronous providers (immediate result)
+        if raw_response and raw_response.get("_immediate_result"):
+            media_urls = raw_response.get("data", [])
+            if media_urls:
+                local_paths = await media_manager.download_all_media(media_urls, task_id)
+                public_urls = [media_manager.get_public_url(p) for p in local_paths]
+                task.media_urls_list = public_urls
+                task.local_paths_list = local_paths
+                task.result_metadata = json.dumps({
+                    "original_urls": media_urls,
+                    "public_urls": public_urls,
+                    "sync_result": True,
+                })
+                logger.info(f"Task {task_id} completed (sync), media: {len(media_urls)} files")
+            task.status = TaskStatus.COMPLETED.value
+            task.completed_at = datetime.now(timezone.utc)
+            task.progress = 100
 
         # Save to database
         async with async_session_factory() as session:
