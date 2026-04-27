@@ -294,28 +294,29 @@ const App = {
   renderProviderSettings() {
     const el = document.getElementById('providers-settings');
     if (!el) return;
-    el.innerHTML = this.providers.map(p => `
+    el.innerHTML = this.providers.map(p => {
+      const accts = p.accounts.length ? p.accounts : [{ id: 'default', api_key: '', api_secret: '', base_url: '' }];
+      return `
       <div class="card" id="provider-card-${p.name}">
         <div class="card-header">
           <div>
             <span class="card-title">${p.name}</span>
             <span class="provider-chip" style="margin-left:8px">
-              <span class="dot ${p.accounts.some(a => a.enabled) ? 'online' : 'offline'}"></span>
-              ${p.accounts.filter(a => a.enabled).length} 账号
+              <span class="dot ${accts.some(a => a.enabled) ? 'online' : 'offline'}"></span>
+              <span class="acct-count">${accts.length}</span> 账号
             </span>
           </div>
           <span class="badge badge-${p.has_runtime_overrides ? 'warning' : 'primary'}">${p.has_runtime_overrides ? '已自定义' : '默认'}</span>
         </div>
         <div class="card-desc" style="margin-bottom:12px">${p.description || ''}</div>
-        <div class="grid-2">
-          ${p.accounts.map((a, i) => {
-            const keyId = `key-${p.name}-${i}`;
-            return `<div class="form-group">
-              <label>${a.id}</label>
-              <input type="text" class="settings-key" id="${keyId}" value="${a.api_key || ''}" placeholder="API Key">
-            </div>`;
-          }).join('')}
-          ${p.accounts.length === 0 ? '<div class="form-group"><label>API Key</label><input type="text" class="settings-key" placeholder="未配置账号"></div>' : ''}
+        <div class="accounts-container" id="accts-${p.name}">
+          ${accts.map((a, i) => this.renderAccountFields(p.name, a, i)).join('')}
+        </div>
+        <div style="margin-top:8px">
+          <button class="btn btn-outline btn-sm" onclick="App.addAccount('${p.name}')">+ 添加账号</button>
+        </div>
+        <div class="grid-2" style="margin-top:12px">
+          <div></div>
           <div class="form-group">
             <label>测试连接</label>
             <div style="display:flex;gap:8px">
@@ -332,21 +333,107 @@ const App = {
           <button class="btn btn-primary btn-sm" onclick="App.saveProvider('${p.name}')">💾 保存配置</button>
           <button class="btn btn-outline btn-sm" onclick="App.resetProvider('${p.name}')">↺ 重置为默认</button>
         </div>
+      </div>`;
+    }).join('');
+  },
+
+  // Per-provider auth metadata (researched from actual API docs)
+  providerAuthInfo: {
+    kling:     { auth: 'Bearer 或 MD5 签名', keyLabel: 'API Key', secretLabel: 'API Secret (用于 MD5 签名)',  secretReq: false, keyHint: '开通可灵 API 后获取的 access_key', secretHint: '用于请求签名, 不填则用 Bearer 认证', urlHint: 'https://api-beijing.klingai.com' },
+    runway:    { auth: 'X-API-Key 自定义头', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: 'Runway 平台 API Key', urlHint: 'https://api.runway.team/v1' },
+    luma:      { auth: 'Bearer Token', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: 'Luma 平台 API Key', urlHint: 'https://api.lumalabs.ai/v1' },
+    seedance:  { auth: 'Bearer Token', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: '火山方舟 API Key', urlHint: 'https://ark.cn-beijing.volces.com' },
+    jimeng:    { auth: 'HMAC-SHA256 V4 签名', keyLabel: 'Access Key', secretLabel: 'Secret Key', secretReq: true, keyHint: '火山引擎 access key', secretHint: '火山引擎 secret key (必填, 用于 V4 签名)', urlHint: 'https://visual.volcengineapi.com' },
+    vidu:      { auth: 'Bearer Token', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: '阿里云百炼 API Key', urlHint: 'https://dashscope.aliyuncs.com/api/v1' },
+    minimax:   { auth: 'Bearer Token', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: 'MiniMax 平台 API Key', urlHint: 'https://api.minimaxi.com/v1' },
+    wan:       { auth: 'Bearer Token', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: '阿里云百炼 API Key', urlHint: 'https://dashscope.aliyuncs.com/api/v1' },
+    sora:      { auth: 'Bearer Token', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: 'OpenAI API Key', urlHint: 'https://api.openai.com/v1' },
+    veo:       { auth: 'x-goog-api-key 头', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: 'Google AI Studio API Key', urlHint: 'https://generativelanguage.googleapis.com/v1' },
+    cogvideo:  { auth: 'Bearer Token', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: '智谱 AI API Key', urlHint: 'https://open.bigmodel.cn/api/paas/v4' },
+    pixverse:  { auth: 'Bearer Token', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: 'PixVerse 平台 API Key', urlHint: 'https://api.pixverse.ai/v1' },
+    pika:      { auth: 'Bearer Token', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: 'Pika API Key (需合作申请)', urlHint: 'https://api.pika.art/v1' },
+    midjourney:{ auth: 'Bearer Token', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: '第三方 Discord 桥接 API Key', urlHint: '需第三方服务商提供' },
+    comfyui:   { auth: '无 / Bearer (可选)', keyLabel: 'API Key (可选)', secretLabel: null, secretReq: false, keyHint: '自建 ComfyUI 可不填', urlHint: 'http://localhost:8188' },
+    seedream:  { auth: 'Bearer Token (OpenAI 兼容)', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: '火山方舟 API Key', urlHint: 'https://ark.cn-beijing.volces.com/api/v3' },
+    stability: { auth: 'Bearer Token', keyLabel: 'API Key', secretLabel: null, secretReq: false, keyHint: 'Stability AI API Key', urlHint: 'https://api.stability.ai/v2beta' },
+  },
+
+  renderAccountFields(provider, account, index) {
+    const info = this.providerAuthInfo[provider] || {};
+    const aid = account.id || `account-${index}`;
+    const uid = `${provider}-${index}`;
+    return `<div class="account-entry" id="acct-entry-${uid}" style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <input class="account-id" value="${aid}" placeholder="取个好记的名字，如：主账号/备用1" style="width:auto;min-width:200px;font-size:13px;padding:6px 10px">
+        <button class="btn btn-danger btn-sm" onclick="App.removeAccount('${provider}', '${uid}')" title="删除此账号">✕</button>
       </div>
-    `).join('');
+      <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px">认证方式: ${info.auth || 'Bearer Token'}</div>
+      <div class="grid-2" style="gap:8px">
+        <div class="form-group" style="margin:0">
+          <label style="font-size:11px">${info.keyLabel || 'API Key'} <span style="color:var(--danger)">*</span> ${account.api_key && account.api_key.includes('****') ? `<span style="color:var(--warning)">(已配置)</span>` : ''}</label>
+          <input type="text" class="settings-key" value="${account.api_key || ''}" placeholder="${info.keyHint || 'API Key'}">
+        </div>
+        ${info.secretLabel ? `<div class="form-group" style="margin:0">
+          <label style="font-size:11px">${info.secretLabel} ${info.secretReq ? '<span style="color:var(--danger)">*</span>' : ''}</label>
+          <input type="text" class="settings-secret" value="${account.api_secret || ''}" placeholder="${info.secretHint || 'API Secret'}">
+        </div>` : ''}
+        <div class="form-group" style="margin:0">
+          <label style="font-size:11px">Base URL</label>
+          <input type="text" class="settings-base-url" value="${account.base_url || ''}" placeholder="${info.urlHint || 'Base URL'}">
+        </div>
+        <div class="form-group" style="margin:0;display:flex;align-items:flex-end;padding-bottom:4px;gap:12px">
+          <label style="font-size:11px"><input type="checkbox" class="settings-enabled" ${account.enabled !== false ? 'checked' : ''}> 启用</label>
+          <div><label style="font-size:11px">权重 <input type="number" class="settings-weight" value="${account.weight || 10}" min="1" max="100" style="width:60px;padding:4px 6px"></label></div>
+        </div>
+      </div>
+    </div>`;
+  },
+
+  addAccount(provider) {
+    const container = document.getElementById(`accts-${provider}`);
+    if (!container) return;
+    const count = container.children.length;
+    const uid = `${provider}-new-${Date.now()}`;
+    const dummy = { id: `account-${count + 1}`, api_key: '', api_secret: '', base_url: '', enabled: true, weight: 10 };
+    container.insertAdjacentHTML('beforeend', this.renderAccountFields(provider, dummy, uid));
+    this.toast('已添加新账号', 'info');
+  },
+
+  removeAccount(provider, uid) {
+    const entry = document.getElementById(`acct-entry-${uid}`);
+    if (!entry) return;
+    if (!confirm('确定删除此账号?')) return;
+    const container = document.getElementById(`accts-${provider}`);
+    const count = container ? container.children.length : 0;
+    if (count <= 1) { this.toast('至少保留一个账号', 'error'); return; }
+    entry.remove();
+    const span = document.querySelector(`#provider-card-${provider} .acct-count`);
+    if (span) span.textContent = container.children.length;
+    this.toast('账号已删除', 'info');
   },
 
   async saveProvider(name) {
-    const card = document.getElementById(`provider-card-${name}`);
-    const inputs = card.querySelectorAll('.settings-key');
-    const config = { accounts: [] };
-    inputs.forEach(input => {
-      const accountId = input.closest('.form-group')?.querySelector('label')?.textContent || 'default';
-      config.accounts.push({ id: accountId, api_key: input.value, enabled: true });
+    const container = document.getElementById(`accts-${name}`);
+    if (!container) { this.toast('未找到账号配置', 'error'); return; }
+    const entries = container.querySelectorAll('.account-entry');
+    const accounts = [];
+    entries.forEach(entry => {
+      accounts.push({
+        id: entry.querySelector('.account-id')?.value || 'default',
+        api_key: entry.querySelector('.settings-key')?.value || '',
+        api_secret: entry.querySelector('.settings-secret')?.value || '',
+        base_url: entry.querySelector('.settings-base-url')?.value || '',
+        enabled: entry.querySelector('.settings-enabled')?.checked !== false,
+        weight: parseInt(entry.querySelector('.settings-weight')?.value) || 10,
+      });
     });
     try {
-      await API.updateProvider(name, config);
-      this.toast(`${name} 配置已保存`, 'success');
+      await API.updateProvider(name, { accounts });
+      this.toast(`${name} 配置已保存 (${accounts.length} 个账号)`, 'success');
+      const data = await API.getSettings();
+      this.providers = data.providers || [];
+      this.renderProviderSettings();
+      this.renderModelPoolConfig();
     } catch (e) { this.toast(`保存失败: ${e.message}`, 'error'); }
   },
 
